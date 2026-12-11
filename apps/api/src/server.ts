@@ -40,8 +40,9 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 
 try {
-  await app.listen({  //app.listen is used to start the server and listen for
-    host: "127.0.0.1",  //incoming requests on the specified host and port. also it is asynchronous function that return a promise
+  await app.listen({
+    //app.listen is used to start the server and listen for
+    host: "127.0.0.1", //incoming requests on the specified host and port. also it is asynchronous function that return a promise
     port: env.PORT,
   });
 } catch (error) {

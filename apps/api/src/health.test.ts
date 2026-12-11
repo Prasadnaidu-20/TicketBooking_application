@@ -20,7 +20,9 @@ describe("GET /health/ready", () => {
   });
 
   it("returns 503 without leaking the error when the ping fails", async () => {
-    const ping = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("password authentication failed for user hunter2"));
+    const ping = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValue(new Error("password authentication failed for user hunter2"));
     const app = buildApp({ ping });
     const response = await app.inject({ method: "GET", url: "/health/ready" });
 

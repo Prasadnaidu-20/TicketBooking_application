@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The workflow only reads the repo. If a step is ever compromised, its token can't write anything.
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless, so cancel it instead of queueing.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # No version given: pnpm/action-setup reads "packageManager" from package.json,
+      # so CI always uses the same pnpm as your machine.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # --frozen-lockfile fails if package.json and pnpm-lock.yaml disagree, instead of quietly
+      # resolving different versions than the ones you tested locally.
+      - run: pnpm install --frozen-lockfile
+
+      # dist/ is gitignored, but the API imports @ticket-platform/config through its compiled
+      # dist/. On a fresh checkout it doesn't exist yet, so lint and typecheck would fail without this.
+      - name: Build config package
+        run: pnpm --filter @ticket-platform/config build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Test
+        run: pnpm -r test

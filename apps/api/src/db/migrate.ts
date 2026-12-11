@@ -39,9 +39,11 @@ export async function migrate(pool: pg.Pool, options: MigrateOptions = {}): Prom
       `);
 
       const done = new Map<string, string>(
-        (await client.query<{ name: string; checksum: string }>("SELECT name, checksum FROM _migrations")).rows.map(
-          (row) => [row.name, row.checksum],
-        ),
+        (
+          await client.query<{ name: string; checksum: string }>(
+            "SELECT name, checksum FROM _migrations",
+          )
+        ).rows.map((row) => [row.name, row.checksum]),
       );
 
       const files = (await readdir(migrationsDir)).filter((file) => file.endsWith(".sql")).sort();
@@ -55,7 +57,9 @@ export async function migrate(pool: pg.Pool, options: MigrateOptions = {}): Prom
           // An applied migration must never be edited: the schema in the database would no longer
           // match the file, and a fresh database would silently differ from production.
           if (previous !== checksum) {
-            throw new Error(`Migration ${file} was modified after it was applied. Write a new migration instead.`);
+            throw new Error(
+              `Migration ${file} was modified after it was applied. Write a new migration instead.`,
+            );
           }
           continue;
         }
@@ -65,7 +69,10 @@ export async function migrate(pool: pg.Pool, options: MigrateOptions = {}): Prom
         try {
           await client.query("BEGIN");
           await client.query(sql);
-          await client.query("INSERT INTO _migrations (name, checksum) VALUES ($1, $2)", [file, checksum]);
+          await client.query("INSERT INTO _migrations (name, checksum) VALUES ($1, $2)", [
+            file,
+            checksum,
+          ]);
           await client.query("COMMIT");
         } catch (error) {
           await client.query("ROLLBACK");
