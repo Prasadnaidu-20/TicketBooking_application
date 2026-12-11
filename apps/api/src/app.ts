@@ -39,10 +39,12 @@ function describeError(error: unknown): { statusCode: number; code: string; mess
 interface BuildAppOptions {
     // Injected rather than read from env so tests can build an app without a .env file.
     corsOrigins?: readonly string[];
-}   
+    // Injected so the app never imports the DB client directly: tests pass a fake, server.ts passes the real one.
+    ping?: () => Promise<void>;
+}
 
 export function buildApp(options: BuildAppOptions = {}){
-    const { corsOrigins = [] } = options;
+    const { corsOrigins = [], ping } = options;
 
     const app = Fastify({
         logger: true,
@@ -110,7 +112,7 @@ export function buildApp(options: BuildAppOptions = {}){
     // (and adds Vary: Origin). Never use `true` or "*": that lets any site call us from a user's browser.
     app.register(cors, { origin: [...corsOrigins] });
 
-    app.register(healthRoutes);
+    app.register(healthRoutes, { ping });
 
     return app;
 }
