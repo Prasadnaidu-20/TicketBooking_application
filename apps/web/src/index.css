@@ -1,0 +1,59 @@
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: #1a1a1a;
+  background: #fafafa;
+}
+
+main {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+h1 {
+  margin-bottom: 0;
+}
+
+.subtitle {
+  margin-top: 0.25rem;
+  color: #555;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.badge-up {
+  background: #d9f2e0;
+  color: #135c2a;
+}
+
+.badge-down {
+  background: #fbdcdc;
+  color: #8a1c1c;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dt {
+  color: #555;
+}
+
+dd {
+  margin: 0;
+}
+
+.check {
+  display: contents;
+}

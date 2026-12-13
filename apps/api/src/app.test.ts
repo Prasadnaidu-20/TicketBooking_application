@@ -26,11 +26,11 @@ describe("Fastify application", () => {
 
   it("preserves an incoming request ID", async () => {
     const response = await app.inject({
-        method: "GET",
-        url: "/health/live",
-        headers: {
+      method: "GET",
+      url: "/health/live",
+      headers: {
         "x-request-id": "test-request-123",
-        },
+      },
     });
 
     expect(response.statusCode).toBe(200);
@@ -39,8 +39,8 @@ describe("Fastify application", () => {
 
   it("generates and returns a request ID when one is not provided", async () => {
     const response = await app.inject({
-        method: "GET",
-        url: "/health/live",
+      method: "GET",
+      url: "/health/live",
     });
 
     expect(response.statusCode).toBe(200);
@@ -49,7 +49,7 @@ describe("Fastify application", () => {
 
     expect(requestId).toEqual(expect.any(String));
     expect(requestId).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
   });
 });

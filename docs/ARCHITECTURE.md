@@ -1,4 +1,5 @@
 # Marquee — Event Ticketing Platform
+
 ## Design Document v1 (pre-implementation)
 
 **Author:** acting principal engineer
@@ -21,11 +22,11 @@ Every decision below is a recommendation with a stated reason and a stated alter
 
 Three actors:
 
-| Actor | What they do |
-|---|---|
-| **Customer** | Browses events, picks seats or a quantity, holds them for a few minutes, pays, receives a scannable ticket |
-| **Organizer** | Belongs to an organization, creates venues and seat layouts, publishes events, sets prices and sale windows, sees sales and check-ins |
-| **Platform admin** | Approves organizations, handles disputes and refunds, investigates incidents |
+| Actor              | What they do                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Customer**       | Browses events, picks seats or a quantity, holds them for a few minutes, pays, receives a scannable ticket                            |
+| **Organizer**      | Belongs to an organization, creates venues and seat layouts, publishes events, sets prices and sale windows, sees sales and check-ins |
+| **Platform admin** | Approves organizations, handles disputes and refunds, investigates incidents                                                          |
 
 The product boundary matters more than the feature list. Marquee sells **primary inventory only**: the organizer is the seller, we take payment on their behalf, and the ticket is non-transferable in v1. We are not building a resale marketplace, not building dynamic pricing, and not building a discovery/recommendation engine. Those all change the domain model significantly, and adding them later is a deliberate project, not an afterthought.
 
@@ -48,6 +49,7 @@ Everything else is negotiable.
 Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the phase where it lands.
 
 ### FR-1 Accounts and identity
+
 - FR-1.1 Register with email + password `[P3]`
 - FR-1.2 Verify email via single-use tokenized link `[P3]`
 - FR-1.3 Log in, receive a short-lived access credential and a rotating refresh credential `[P3]`
@@ -58,6 +60,7 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 - FR-1.8 Role-based access: `customer`, `organizer_member`, `organizer_admin`, `platform_admin` `[P3]`
 
 ### FR-2 Organizations and venues
+
 - FR-2.1 Create an organization; invite members with a role `[P4]`
 - FR-2.2 Create a venue with address and IANA timezone `[P4]`
 - FR-2.3 Define a versioned seat layout: sections → rows → seats `[P4]`
@@ -65,6 +68,7 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 - FR-2.5 Publish a layout version; published versions are immutable `[P4]`
 
 ### FR-3 Events and inventory
+
 - FR-3.1 Create a draft event bound to a venue and a published layout version `[P4]`
 - FR-3.2 Define ticket types with price, currency, section binding, and per-type sale window `[P4]`
 - FR-3.3 Publish an event; publishing materializes per-event seat inventory `[P4]`
@@ -75,6 +79,7 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 - FR-3.8 Cancel an event, which triggers full refunds for all paid orders `[P8]`
 
 ### FR-4 Booking
+
 - FR-4.1 Hold specific seats for a bounded window `[P5]`
 - FR-4.2 Hold a quantity of general-admission tickets for a bounded window `[P5]`
 - FR-4.3 Best-available seat selection ("give me 3 together in this section") `[P5]`
@@ -89,6 +94,7 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 - FR-4.12 Request a refund subject to the event's refund policy `[P8]`
 
 ### FR-5 Payments
+
 - FR-5.1 Create a provider payment intent for an order, with an idempotency key `[P8]`
 - FR-5.2 Collect card details on provider-hosted UI; card data never reaches our servers `[P8]`
 - FR-5.3 Confirm orders exclusively from verified provider signals `[P8]`
@@ -98,10 +104,12 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 - FR-5.7 Daily reconciliation of our payment records against the provider's `[P8]`
 
 ### FR-6 Notifications
+
 - FR-6.1 Transactional email: verification, password reset, order confirmation with tickets, refund confirmation, event cancellation `[P9]`
 - FR-6.2 All sending is asynchronous and retried; a mail outage never fails a booking `[P9]`
 
 ### FR-7 Door operations
+
 - FR-7.1 Validate a ticket code at the door and mark it checked in exactly once `[P11+]`
 - FR-7.2 Reject already-used, voided, refunded, and wrong-event tickets with distinguishable reasons `[P11+]`
 
@@ -112,39 +120,44 @@ Numbered so we can reference them in commits, tests, and ADRs. `[Pn]` marks the 
 NFRs without numbers are decoration. These are the numbers we will actually measure, and the load test in Phase 11 exists to prove or disprove them.
 
 ### Correctness (non-negotiable)
-| ID | Requirement | How verified |
-|---|---|---|
-| NFR-1.1 | Zero oversell. `sold_count ≤ capacity` for every ticket type at all times | DB `CHECK` constraint + invariant query after every integration run + concurrency test |
-| NFR-1.2 | Zero double-sold seats | Composite primary key + status transition rules + concurrency test |
-| NFR-1.3 | No paid order without tickets issued, no tickets issued without a paid order | Reconciliation job, alerting on non-zero mismatch |
-| NFR-1.4 | Every state transition is legal per the state machine | Transition guard in one place + unit tests over the full transition matrix |
-| NFR-1.5 | No money moved twice for one order | Provider idempotency keys + unique constraint on `(provider, provider_event_id)` |
+
+| ID      | Requirement                                                                  | How verified                                                                           |
+| ------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| NFR-1.1 | Zero oversell. `sold_count ≤ capacity` for every ticket type at all times    | DB `CHECK` constraint + invariant query after every integration run + concurrency test |
+| NFR-1.2 | Zero double-sold seats                                                       | Composite primary key + status transition rules + concurrency test                     |
+| NFR-1.3 | No paid order without tickets issued, no tickets issued without a paid order | Reconciliation job, alerting on non-zero mismatch                                      |
+| NFR-1.4 | Every state transition is legal per the state machine                        | Transition guard in one place + unit tests over the full transition matrix             |
+| NFR-1.5 | No money moved twice for one order                                           | Provider idempotency keys + unique constraint on `(provider, provider_event_id)`       |
 
 ### Performance targets (single API instance, 2 vCPU, PG on same LAN)
-| ID | Operation | Target |
-|---|---|---|
-| NFR-2.1 | Event list / search | p95 ≤ 120 ms, p99 ≤ 300 ms |
-| NFR-2.2 | Event detail | p95 ≤ 80 ms |
-| NFR-2.3 | Seat map fetch (3,000 seats) | p95 ≤ 250 ms |
-| NFR-2.4 | Create hold (uncontended) | p95 ≤ 150 ms |
+
+| ID      | Operation                                   | Target                                                    |
+| ------- | ------------------------------------------- | --------------------------------------------------------- |
+| NFR-2.1 | Event list / search                         | p95 ≤ 120 ms, p99 ≤ 300 ms                                |
+| NFR-2.2 | Event detail                                | p95 ≤ 80 ms                                               |
+| NFR-2.3 | Seat map fetch (3,000 seats)                | p95 ≤ 250 ms                                              |
+| NFR-2.4 | Create hold (uncontended)                   | p95 ≤ 150 ms                                              |
 | NFR-2.5 | Create hold (1,000 concurrent on one event) | p99 ≤ 2,000 ms, error rate ≤ 1% excluding legitimate 409s |
-| NFR-2.6 | Sustained read throughput | ≥ 500 rps per instance |
-| NFR-2.7 | Hold throughput on one hot event | ≥ 50 successful holds/sec |
-| NFR-2.8 | Webhook ack | p99 ≤ 200 ms (we ack, then process asynchronously) |
-| NFR-2.9 | Webhook to order-confirmed | p95 ≤ 5 s |
+| NFR-2.6 | Sustained read throughput                   | ≥ 500 rps per instance                                    |
+| NFR-2.7 | Hold throughput on one hot event            | ≥ 50 successful holds/sec                                 |
+| NFR-2.8 | Webhook ack                                 | p99 ≤ 200 ms (we ack, then process asynchronously)        |
+| NFR-2.9 | Webhook to order-confirmed                  | p95 ≤ 5 s                                                 |
 
 ### Availability and recovery
+
 - NFR-3.1 Read paths target 99.9% monthly availability.
 - NFR-3.2 Booking degrades gracefully: if Redis is down, rate limiting fails **closed** on auth and **open** on reads, and caching is bypassed. If the queue is down, holds and payments still work and events accumulate in the outbox. If the payment provider is down, we surface a clear error and do not consume inventory.
 - NFR-3.3 RPO ≤ 5 minutes, RTO ≤ 1 hour. Verified by an actual restore drill, not by the existence of backups.
 - NFR-3.4 Deployments are zero-downtime, and old and new application versions must be able to run against the same schema simultaneously. This constrains every migration we write.
 
 ### Consistency model
+
 - **Strongly consistent:** seat and GA inventory, orders, payments, tickets. Single PostgreSQL primary, synchronous, no exceptions.
 - **Eventually consistent (bounded staleness, documented):** event listings and search (≤ 60 s), availability summaries on list pages (≤ 5 s), analytics and dashboards (≤ 5 min).
 - The seat map the customer sees is **explicitly stale**. The hold attempt is the authority. Every UI affordance is designed around "your click may fail, and that is normal."
 
 ### Security and compliance
+
 - NFR-5.1 No cardholder data touches our infrastructure (provider-hosted collection ⇒ PCI DSS SAQ-A scope).
 - NFR-5.2 Passwords stored with Argon2id at OWASP-recommended parameters.
 - NFR-5.3 PII (email, phone, name, IP) enumerable and deletable for a given user on request.
@@ -152,6 +165,7 @@ NFRs without numbers are decoration. These are the numbers we will actually meas
 - NFR-5.5 Every privileged action (refund, event cancel, role change) written to an append-only audit log.
 
 ### Operability
+
 - NFR-6.1 Every request carries a correlation ID that appears in every log line, every span, and every error response.
 - NFR-6.2 A trace spans HTTP request → database → queue → worker as one connected trace.
 - NFR-6.3 Any oversell or invariant violation pages a human immediately. Everything else has a documented severity.
@@ -239,34 +253,34 @@ It cannot confirm a payment, cannot decide a hold succeeded, and cannot be trust
 
 ### 5.1 Decisions
 
-| Layer | Choice | Version |
-|---|---|---|
-| Language | TypeScript, `strict: true`, `noUncheckedIndexedAccess: true` | 5.x |
-| Runtime | Node.js LTS | 22.x |
-| Package manager / repo | pnpm workspaces | 9.x |
-| API framework | **Fastify** | 5.x |
-| Validation / schema | **Zod** + `fastify-type-provider-zod` | — |
-| Database | **PostgreSQL** | 17 |
-| DB access | **Drizzle ORM** + `pg` (node-postgres) Pool | — |
-| Migrations | drizzle-kit `generate` → hand-reviewed SQL files, applied by a custom runner | — |
-| Cache / coordination | **Redis** + ioredis | 7.x |
-| Queue | **BullMQ** (Phase 7) | 5.x |
-| Payments | **Stripe** test mode, behind a provider port | — |
-| Logging | **pino** | 9.x |
-| Telemetry | OpenTelemetry SDK → OTel Collector → Prometheus / Tempo / Loki / Grafana | — |
-| Testing | **Vitest** + **Testcontainers** + `fastify.inject()` + **Playwright** + **k6** | — |
-| Frontend | React 19, Vite, TypeScript, React Router, TanStack Query, React Hook Form + Zod | — |
-| Container | Docker multi-stage, distroless or `node:22-slim`, non-root | — |
-| Local orchestration | Docker Compose | — |
-| CI | GitHub Actions | — |
+| Layer                  | Choice                                                                          | Version |
+| ---------------------- | ------------------------------------------------------------------------------- | ------- |
+| Language               | TypeScript, `strict: true`, `noUncheckedIndexedAccess: true`                    | 5.x     |
+| Runtime                | Node.js LTS                                                                     | 22.x    |
+| Package manager / repo | pnpm workspaces                                                                 | 9.x     |
+| API framework          | **Fastify**                                                                     | 5.x     |
+| Validation / schema    | **Zod** + `fastify-type-provider-zod`                                           | —       |
+| Database               | **PostgreSQL**                                                                  | 17      |
+| DB access              | **Drizzle ORM** + `pg` (node-postgres) Pool                                     | —       |
+| Migrations             | drizzle-kit `generate` → hand-reviewed SQL files, applied by a custom runner    | —       |
+| Cache / coordination   | **Redis** + ioredis                                                             | 7.x     |
+| Queue                  | **BullMQ** (Phase 7)                                                            | 5.x     |
+| Payments               | **Stripe** test mode, behind a provider port                                    | —       |
+| Logging                | **pino**                                                                        | 9.x     |
+| Telemetry              | OpenTelemetry SDK → OTel Collector → Prometheus / Tempo / Loki / Grafana        | —       |
+| Testing                | **Vitest** + **Testcontainers** + `fastify.inject()` + **Playwright** + **k6**  | —       |
+| Frontend               | React 19, Vite, TypeScript, React Router, TanStack Query, React Hook Form + Zod | —       |
+| Container              | Docker multi-stage, distroless or `node:22-slim`, non-root                      | —       |
+| Local orchestration    | Docker Compose                                                                  | —       |
+| CI                     | GitHub Actions                                                                  | —       |
 
 ### 5.2 Justifications for the choices you can push back on
 
-**Fastify over Express.** Three concrete reasons, not benchmarks. First, schema-first routes: you attach a request/response schema to a route, and Fastify validates input and *compiles a fast serializer* for output, which means a response schema also acts as a data-leak guard (fields not in the schema are stripped, so you cannot accidentally serialize `password_hash`). Second, the plugin system has real encapsulation and a defined lifecycle (`onRequest` → `preValidation` → `preHandler` → `handler` → `onSend` → `onResponse`), which gives us obvious homes for auth, rate limiting, and correlation IDs instead of an ordered pile of middleware. Third, its TypeScript story is first-party rather than `@types` archaeology.
-*Alternative:* Express 5 is perfectly capable and has a bigger ecosystem. NestJS gives structure out of the box, but it also gives decorators, DI containers, and its own mental model, and you would spend your learning budget on Nest instead of on backend engineering. Declined for that reason.
+**Fastify over Express.** Three concrete reasons, not benchmarks. First, schema-first routes: you attach a request/response schema to a route, and Fastify validates input and _compiles a fast serializer_ for output, which means a response schema also acts as a data-leak guard (fields not in the schema are stripped, so you cannot accidentally serialize `password_hash`). Second, the plugin system has real encapsulation and a defined lifecycle (`onRequest` → `preValidation` → `preHandler` → `handler` → `onSend` → `onResponse`), which gives us obvious homes for auth, rate limiting, and correlation IDs instead of an ordered pile of middleware. Third, its TypeScript story is first-party rather than `@types` archaeology.
+_Alternative:_ Express 5 is perfectly capable and has a bigger ecosystem. NestJS gives structure out of the box, but it also gives decorators, DI containers, and its own mental model, and you would spend your learning budget on Nest instead of on backend engineering. Declined for that reason.
 
-**Drizzle over Prisma.** This is the decision most people will argue with, and it follows directly from your stated goal of understanding the SQL underneath. Drizzle is a typed query builder: the code you write maps almost one-to-one onto the SQL that executes, `SELECT ... FOR UPDATE` and `FOR UPDATE SKIP LOCKED` are first-class, CTEs and window functions are expressible, and dropping to `sql\`...\`` for a hand-tuned query is normal rather than an escape hatch. Prisma has better ergonomics and a nicer migration workflow, but it puts a query engine and its own DSL between you and the planner, `EXPLAIN ANALYZE` on Prisma-generated SQL is an exercise in archaeology, and the locking primitives we need most are only reachable through `$queryRaw` anyway.
-*Alternative:* Prisma if you value DX over transparency. Kysely if you want an even thinner builder with no schema/migration opinion at all. If you pick Prisma, we can still hit every learning objective, but roughly 30% of the database-internals lessons become "here is the raw SQL we had to write to bypass the ORM."
+**Drizzle over Prisma.** This is the decision most people will argue with, and it follows directly from your stated goal of understanding the SQL underneath. Drizzle is a typed query builder: the code you write maps almost one-to-one onto the SQL that executes, `SELECT ... FOR UPDATE` and `FOR UPDATE SKIP LOCKED` are first-class, CTEs and window functions are expressible, and dropping to `sql\`...\``for a hand-tuned query is normal rather than an escape hatch. Prisma has better ergonomics and a nicer migration workflow, but it puts a query engine and its own DSL between you and the planner,`EXPLAIN ANALYZE`on Prisma-generated SQL is an exercise in archaeology, and the locking primitives we need most are only reachable through`$queryRaw` anyway.
+_Alternative:_ Prisma if you value DX over transparency. Kysely if you want an even thinner builder with no schema/migration opinion at all. If you pick Prisma, we can still hit every learning objective, but roughly 30% of the database-internals lessons become "here is the raw SQL we had to write to bypass the ORM."
 
 **One Zod schema per boundary, types derived from it.** We define the schema once and derive the TypeScript type with `z.infer`, so runtime validation and compile-time types cannot drift. The same schema generates the OpenAPI document. This is also your best on-ramp to intermediate TypeScript: you will meet generics, conditional types, and inference through a tool you have a reason to care about.
 
@@ -351,13 +365,14 @@ User                    Organization                Reservation ──┐
 
 **Decision 1: physical seats and sellable inventory are different things.**
 
-The tempting design puts `is_available` on the `seats` table. It is wrong, because a seat is a piece of furniture that exists across hundreds of events. Availability is a property of *(seat, event)*, not of *seat*. So `seats` is immutable reference data belonging to a venue layout, and `event_seats` is the mutable per-event inventory row. Publishing an event materializes one `event_seats` row per seat in the bound layout. That row, and only that row, is what we lock.
+The tempting design puts `is_available` on the `seats` table. It is wrong, because a seat is a piece of furniture that exists across hundreds of events. Availability is a property of _(seat, event)_, not of _seat_. So `seats` is immutable reference data belonging to a venue layout, and `event_seats` is the mutable per-event inventory row. Publishing an event materializes one `event_seats` row per seat in the bound layout. That row, and only that row, is what we lock.
 
 Corollary: layouts are versioned and immutable once published. If a venue rearranges its floor, that is a new layout version. Otherwise an edit to a layout silently mutates the inventory of every event that has already sold tickets against it, which is unrecoverable.
 
 **Decision 2: Reservation, Order, and Ticket are three entities, not one `booking` row with a status column.**
 
 They have different lifetimes and different owners:
+
 - A **Reservation** is a short-lived claim on inventory. Most reservations die unconverted. It may exist without any intent to pay.
 - An **Order** is a commercial record with a total, a currency, and one or more payment attempts. It exists once the customer commits to paying and it must outlive the reservation for accounting.
 - A **Ticket** is the entitlement that gets scanned at the door. It has a holder, a code, and a check-in state. It must survive refund and cancellation as a voided record, because "was this ticket ever valid" is a question you get asked at the gate.
@@ -366,13 +381,13 @@ Collapsing these into one table is defensible for a simpler product, and I want 
 
 **Decision 3: reserved and GA inventory use different mechanisms.**
 
-| | Reserved seating | General admission |
-|---|---|---|
-| Representation | One row per seat per event | One counter row per ticket type |
-| Concurrency primitive | `SELECT ... FOR UPDATE` on specific rows | Conditional `UPDATE ... WHERE held+sold+n <= capacity` |
-| Contention shape | Spread over thousands of rows; hot only on the good seats | Concentrated on one row; a hard serialization point |
-| Failure mode to fear | Deadlock between overlapping multi-seat requests | Row-level contention throughput ceiling |
-| Scaling escape hatch | Partition by event | Shard the counter into N rows |
+|                       | Reserved seating                                          | General admission                                      |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
+| Representation        | One row per seat per event                                | One counter row per ticket type                        |
+| Concurrency primitive | `SELECT ... FOR UPDATE` on specific rows                  | Conditional `UPDATE ... WHERE held+sold+n <= capacity` |
+| Contention shape      | Spread over thousands of rows; hot only on the good seats | Concentrated on one row; a hard serialization point    |
+| Failure mode to fear  | Deadlock between overlapping multi-seat requests          | Row-level contention throughput ceiling                |
+| Scaling escape hatch  | Partition by event                                        | Shard the counter into N rows                          |
 
 The alternative is to materialize 500 fake seat rows for a 500-capacity GA area and use one code path. That is genuinely simpler and I have seen it in production. It fails when a festival has 50,000 GA tickets across 8 tiers, and it artificially serializes work that a counter does in one statement. We take the two-mechanism cost because both are worth learning and both are correct.
 
@@ -423,6 +438,7 @@ CREATED ──► PROCESSING ──► SUCCEEDED
 ```
 
 Rules that will be enforced in code and in tests:
+
 1. Transitions live in exactly one module per aggregate, exposed as `transition(from, to)` which throws on an illegal pair. Nothing else writes a status column.
 2. The full transition matrix is unit-tested, including every illegal pair.
 3. `SOLD` and `PAID` are terminal with respect to expiry. A timer can never revoke a paid seat.
@@ -431,7 +447,7 @@ Rules that will be enforced in code and in tests:
 ### 6.4 Key schema notes before the DDL
 
 **Primary keys: UUIDv7, generated in the application.** Not `bigint` sequences, because public IDs that count up leak volume and enable enumeration. Not `gen_random_uuid()`, because that is UUIDv4: random values scatter inserts across the whole B-tree, causing page splits, poor cache locality, and measurably bigger indexes on high-insert tables. UUIDv7 embeds a millisecond timestamp in the high bits, so it is globally unique like v4 but roughly time-ordered like a sequence, and inserts land at the right edge of the index. We generate it in Node (`uuidv7` package) so the application knows the ID before the round trip, which matters for the outbox and for logging.
-*Alternative:* `bigint` internal PK plus a separate public ULID column. Two IDs per row, more joins, more code. Declined.
+_Alternative:_ `bigint` internal PK plus a separate public ULID column. Two IDs per row, more joins, more code. Declined.
 
 **`text` + `CHECK` instead of PostgreSQL `ENUM`.** Native enums cannot have values removed or reordered, and `ALTER TYPE ... ADD VALUE` has transactional restrictions that interact badly with migration runners. A `CHECK (status IN (...))` constraint is edited by a plain migration. Same type safety at the application boundary because the TypeScript union comes from Zod anyway.
 
@@ -443,7 +459,7 @@ Rules that will be enforced in code and in tests:
 
 ## 7. Initial PostgreSQL schema
 
-This is the Phase 2–5 target. Day 1 ships only the first migration (§18). Full DDL is given for the concurrency-critical tables because the constraints *are* the design; the rest is abbreviated.
+This is the Phase 2–5 target. Day 1 ships only the first migration (§18). Full DDL is given for the concurrency-critical tables because the constraints _are_ the design; the rest is abbreviated.
 
 ### 7.1 Foundation
 
@@ -742,15 +758,15 @@ COMMIT; COMMIT;
 
 Both succeed. `R2` overwrites `R1`. Two customers believe they hold `A12`; one of them will be turned away at the door, after paying.
 
-This is the **lost update** anomaly. PostgreSQL's default isolation level, READ COMMITTED, permits it, and this is not a PostgreSQL flaw: READ COMMITTED guarantees you never read uncommitted data, and it says nothing about the gap between your read and your write. The window is as small as a millisecond and as large as your network latency, which means it will not reproduce in manual testing and will reproduce reliably on the night of a big onsale. Wrapping the two statements in `BEGIN`/`COMMIT` does not help at all, and believing that it does is the most common misconception in this area. A transaction gives you atomicity and isolation from *uncommitted* state; it does not give you mutual exclusion.
+This is the **lost update** anomaly. PostgreSQL's default isolation level, READ COMMITTED, permits it, and this is not a PostgreSQL flaw: READ COMMITTED guarantees you never read uncommitted data, and it says nothing about the gap between your read and your write. The window is as small as a millisecond and as large as your network latency, which means it will not reproduce in manual testing and will reproduce reliably on the night of a big onsale. Wrapping the two statements in `BEGIN`/`COMMIT` does not help at all, and believing that it does is the most common misconception in this area. A transaction gives you atomicity and isolation from _uncommitted_ state; it does not give you mutual exclusion.
 
 Three correct fixes exist:
 
-| Approach | Mechanism | Cost | When it fits |
-|---|---|---|---|
-| **Pessimistic lock** | `SELECT ... FOR UPDATE`, then update | Writers queue on the row; a slow transaction blocks others | High contention, short transactions, specific known rows |
-| **Optimistic lock** | `UPDATE ... WHERE version = $expected`, retry on 0 rows | No blocking; wasted work and retry loops under contention | Low contention, or long think-time between read and write |
-| **Atomic conditional write** | `UPDATE ... WHERE <invariant still holds>` in one statement | Cheapest; only works when the decision is expressible in SQL | Counters, single-row state transitions |
+| Approach                     | Mechanism                                                   | Cost                                                         | When it fits                                              |
+| ---------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------- |
+| **Pessimistic lock**         | `SELECT ... FOR UPDATE`, then update                        | Writers queue on the row; a slow transaction blocks others   | High contention, short transactions, specific known rows  |
+| **Optimistic lock**          | `UPDATE ... WHERE version = $expected`, retry on 0 rows     | No blocking; wasted work and retry loops under contention    | Low contention, or long think-time between read and write |
+| **Atomic conditional write** | `UPDATE ... WHERE <invariant still holds>` in one statement | Cheapest; only works when the decision is expressible in SQL | Counters, single-row state transitions                    |
 
 We use pessimistic locking for reserved seats (high contention on specific rows, transaction is a few milliseconds) and atomic conditional writes for GA counters. We use optimistic version columns as a defensive extra on `event_seats` for detecting bugs, not as the primary mechanism.
 
@@ -795,9 +811,9 @@ Four details worth dwelling on, each of which is a lesson:
 
 **`ORDER BY seat_id` prevents deadlocks.** Customer 1 wants seats `{A1, A2}`, customer 2 wants `{A2, A1}`. Without a deterministic lock order, T1 locks A1 and waits for A2 while T2 locks A2 and waits for A1. PostgreSQL detects the cycle after `deadlock_timeout` (1s default) and kills one transaction with SQLSTATE `40P01`. Locking in a globally consistent order makes the cycle impossible. We will deliberately build the deadlock in Phase 5, watch it happen, then fix it with this one clause. That exercise is worth more than reading about it.
 
-**The expiry predicate is in the `WHERE` clause, not delegated to a cleanup job.** A hold is expired *because `now() > hold_expires_at`*, not because a worker got around to updating a row. If correctness depended on the sweeper running, then a paused worker would mean seats stuck unavailable forever, and a laggy worker would mean a customer sees a seat as taken when it is free. The sweeper is a performance optimization that makes freed seats visible on the seat map sooner. Correctness lives in the predicate. This distinction generalizes to nearly every expiry problem you will meet.
+**The expiry predicate is in the `WHERE` clause, not delegated to a cleanup job.** A hold is expired _because `now() > hold_expires_at`_, not because a worker got around to updating a row. If correctness depended on the sweeper running, then a paused worker would mean seats stuck unavailable forever, and a laggy worker would mean a customer sees a seat as taken when it is free. The sweeper is a performance optimization that makes freed seats visible on the seat map sooner. Correctness lives in the predicate. This distinction generalizes to nearly every expiry problem you will meet.
 
-**`FOR UPDATE`, not `FOR UPDATE SKIP LOCKED`.** The customer asked for these seats specifically. If someone else holds the lock, we must wait and then discover the truth, not silently skip them and report the wrong answer. `SKIP LOCKED` is exactly right for the *best-available* flow (FR-4.3), where the query means "give me any three adjacent free seats in this section" and skipping contended rows is the desired behavior. Same keyword, opposite correctness properties, chosen by what the user asked for. We will implement both.
+**`FOR UPDATE`, not `FOR UPDATE SKIP LOCKED`.** The customer asked for these seats specifically. If someone else holds the lock, we must wait and then discover the truth, not silently skip them and report the wrong answer. `SKIP LOCKED` is exactly right for the _best-available_ flow (FR-4.3), where the query means "give me any three adjacent free seats in this section" and skipping contended rows is the desired behavior. Same keyword, opposite correctness properties, chosen by what the user asked for. We will implement both.
 
 **Timeouts are set inside the transaction.** Without `lock_timeout`, a request can block for as long as the holder takes. Under an onsale spike that turns a hot row into an unbounded queue, connections pile up, the pool exhausts, and an unrelated endpoint starts failing. Bounded waits convert a cascading outage into a handful of honest 503s.
 
@@ -868,18 +884,18 @@ This is why the flow needs `PAYMENT_PENDING` as a distinct inventory state rathe
 
 ### 8.6 Failure scenarios and their resolutions
 
-| Scenario | What happens | Resolution |
-|---|---|---|
-| Two customers, same seat, same millisecond | One blocks on the row lock, then sees the other's committed state | First commit wins, second gets 409 with the specific seats |
-| Customer's hold expires while they type card details | Seats revert to available and may be resold | Order creation extends the deadline to cover provider timeout; if the hold already expired at order time, fail *before* charging |
-| Payment succeeds after the seats were released | Provider has the money, we have no inventory | Detected by the webhook processor finding no valid hold. Automatic full refund, customer notified, **and it pages a human**, because this means our deadline math is wrong |
-| Stripe webhook arrives before the customer's browser returns | Very common, not an edge case | Confirmation is entirely webhook-driven and idempotent; the client polls order status and never asserts anything |
-| We crash after `COMMIT` but before responding 201 | Customer sees a network error, retries | Idempotency key returns the original hold rather than creating a second one |
-| We crash after creating the Stripe intent, before saving the payment row | Orphan intent at the provider | Reconciliation job finds provider intents with no local payment row and repairs or cancels |
-| Duplicate webhook delivery (Stripe retries for 3 days) | Same event arrives 5 times | `UNIQUE (provider, provider_event_id)` makes insert 2–5 a no-op |
-| Webhook arrives for an already-confirmed order | Reprocessing risk | The state machine rejects `PAID → PAID`; the handler is idempotent by construction |
-| Sweeper worker down for two hours | Expired holds not cleaned up | Zero correctness impact. Seats are already claimable because the expiry predicate is in the query. Seat map is stale, availability counts undercount, and a metric alerts on sweeper lag |
-| Deadlock between two multi-seat holds | PG kills one with `40P01` | Ordered locking prevents it; a bounded retry with jitter catches the residue; a metric counts deadlocks and non-zero is a bug to investigate |
+| Scenario                                                                 | What happens                                                      | Resolution                                                                                                                                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two customers, same seat, same millisecond                               | One blocks on the row lock, then sees the other's committed state | First commit wins, second gets 409 with the specific seats                                                                                                                               |
+| Customer's hold expires while they type card details                     | Seats revert to available and may be resold                       | Order creation extends the deadline to cover provider timeout; if the hold already expired at order time, fail _before_ charging                                                         |
+| Payment succeeds after the seats were released                           | Provider has the money, we have no inventory                      | Detected by the webhook processor finding no valid hold. Automatic full refund, customer notified, **and it pages a human**, because this means our deadline math is wrong               |
+| Stripe webhook arrives before the customer's browser returns             | Very common, not an edge case                                     | Confirmation is entirely webhook-driven and idempotent; the client polls order status and never asserts anything                                                                         |
+| We crash after `COMMIT` but before responding 201                        | Customer sees a network error, retries                            | Idempotency key returns the original hold rather than creating a second one                                                                                                              |
+| We crash after creating the Stripe intent, before saving the payment row | Orphan intent at the provider                                     | Reconciliation job finds provider intents with no local payment row and repairs or cancels                                                                                               |
+| Duplicate webhook delivery (Stripe retries for 3 days)                   | Same event arrives 5 times                                        | `UNIQUE (provider, provider_event_id)` makes insert 2–5 a no-op                                                                                                                          |
+| Webhook arrives for an already-confirmed order                           | Reprocessing risk                                                 | The state machine rejects `PAID → PAID`; the handler is idempotent by construction                                                                                                       |
+| Sweeper worker down for two hours                                        | Expired holds not cleaned up                                      | Zero correctness impact. Seats are already claimable because the expiry predicate is in the query. Seat map is stale, availability counts undercount, and a metric alerts on sweeper lag |
+| Deadlock between two multi-seat holds                                    | PG kills one with `40P01`                                         | Ordered locking prevents it; a bounded retry with jitter catches the residue; a metric counts deadlocks and non-zero is a bug to investigate                                             |
 
 ---
 
@@ -903,7 +919,7 @@ Stateless JWTs answer all of them with "wait for expiry," which is why real syst
 
 **Access token: JWT, EdDSA (Ed25519), 10-minute TTL.** Claims: `sub` (user id), `sid` (session id), `jti`, `iat`, `exp`, `roles`, `perms`. Delivered in the response body, held in JavaScript memory only. Not `localStorage`, because any XSS reads it. Not a long-lived cookie, because we want it short.
 
-**Refresh token: opaque, 256 bits from a CSPRNG, 30-day TTL, rotated on every use.** Stored in the database as a SHA-256 hash, so a database leak does not yield usable tokens. Delivered as `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh`. The path scoping matters: it means the token is not attached to every request, so it cannot be exfiltrated by anything that reads ordinary response traffic, and the attack surface is one endpoint. It is opaque rather than a JWT because a refresh token *must* be checkable against server state for rotation and reuse detection, so signing buys nothing and costs the temptation to trust it without a lookup.
+**Refresh token: opaque, 256 bits from a CSPRNG, 30-day TTL, rotated on every use.** Stored in the database as a SHA-256 hash, so a database leak does not yield usable tokens. Delivered as `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/refresh`. The path scoping matters: it means the token is not attached to every request, so it cannot be exfiltrated by anything that reads ordinary response traffic, and the attack surface is one endpoint. It is opaque rather than a JWT because a refresh token _must_ be checkable against server state for rotation and reuse detection, so signing buys nothing and costs the temptation to trust it without a lookup.
 
 **Rotation with reuse detection.** Every refresh returns a new refresh token and stamps `used_at` on the old one. Presenting an already-used token means one of two things: a legitimate client raced itself, or a stolen token is being replayed. We cannot distinguish them, so we assume theft and revoke the entire session family with `revoked_reason = 'reuse_detected'`, forcing re-authentication and emailing the user. Full detail in ADR-0005.
 
@@ -935,7 +951,7 @@ The only trustworthy signals are (a) a webhook whose signature verifies against 
 
 **Provider-hosted collection.** Stripe Elements or Checkout collects the card; card numbers never transit our servers. This keeps us in PCI DSS SAQ-A, the lightest possible scope, and it is the single biggest security decision in the project.
 
-**One intent per order attempt, keyed by an idempotency key.** We send `Idempotency-Key: order:<order_id>:attempt:<n>` on intent creation. If our request times out and we retry, the provider returns the *same* intent rather than creating a second one. Without this, a network blip becomes a double charge. Retries on any state-changing provider call are unsafe without an idempotency key, and this is the concrete reason the concept exists.
+**One intent per order attempt, keyed by an idempotency key.** We send `Idempotency-Key: order:<order_id>:attempt:<n>` on intent creation. If our request times out and we retry, the provider returns the _same_ intent rather than creating a second one. Without this, a network blip becomes a double charge. Retries on any state-changing provider call are unsafe without an idempotency key, and this is the concrete reason the concept exists.
 
 **Webhook endpoint: verify, persist, ack, then process.**
 
@@ -960,31 +976,31 @@ Processing happens in a worker, not in the request. Providers retry on non-2xx a
 
 ### 10.3 Payment failure scenarios
 
-| Scenario | Handling |
-|---|---|
-| Provider times out during intent creation | Retry with the same idempotency key, bounded, exponential backoff with jitter. Circuit breaker after repeated failures |
-| Card declined | Payment row → FAILED; order stays PENDING; hold survives; customer may retry, which creates a *new* payment row |
-| Webhook never arrives | Reconciliation catches it within 24h; the customer-facing order status page also does a live provider fetch on demand |
-| Webhook arrives 3 days late | Signature tolerance rejects stale timestamps, but the reconciler has already resolved the order by then |
-| We crash mid-confirmation | The confirming transaction is atomic; on restart the job retries and finds either "nothing done" or "already done." No partial ticket issuance |
-| Duplicate refund request | Unique provider refund ID plus a check on already-refunded amount |
-| Payment succeeded, no inventory available | Auto-refund, notify, page a human. This should be impossible; treat every occurrence as a bug |
+| Scenario                                  | Handling                                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider times out during intent creation | Retry with the same idempotency key, bounded, exponential backoff with jitter. Circuit breaker after repeated failures                         |
+| Card declined                             | Payment row → FAILED; order stays PENDING; hold survives; customer may retry, which creates a _new_ payment row                                |
+| Webhook never arrives                     | Reconciliation catches it within 24h; the customer-facing order status page also does a live provider fetch on demand                          |
+| Webhook arrives 3 days late               | Signature tolerance rejects stale timestamps, but the reconciler has already resolved the order by then                                        |
+| We crash mid-confirmation                 | The confirming transaction is atomic; on restart the job retries and finds either "nothing done" or "already done." No partial ticket issuance |
+| Duplicate refund request                  | Unique provider refund ID plus a check on already-refunded amount                                                                              |
+| Payment succeeded, no inventory available | Auto-refund, notify, page a human. This should be impossible; treat every occurrence as a bug                                                  |
 
 ### 10.4 When to retry, and when not to
 
-The rule is not "retry idempotent operations." It is **"retry when the operation is idempotent *and* you do not know whether it happened."**
+The rule is not "retry idempotent operations." It is **"retry when the operation is idempotent _and_ you do not know whether it happened."**
 
-| Situation | Retry? | Why |
-|---|---|---|
-| Timeout creating a payment intent, idempotency key present | Yes | Outcome unknown, retry provably cannot double-charge |
-| Timeout creating a payment intent, no idempotency key | **No** | Outcome unknown and a retry may double-charge. Fail, reconcile later |
-| HTTP 500 from provider | Yes, with backoff | Transient, unknown outcome |
-| HTTP 402 card declined | No | Definitive answer. Retrying an identical request gets an identical decline and looks like fraud to the issuer |
-| HTTP 400 invalid request | No | Our bug. Retrying is just load |
-| Deadlock (`40P01`) in a hold transaction | Yes, up to 3 times with jitter | Transactional, rolled back cleanly, likely to succeed |
-| Serialization failure (`40001`) | Yes | Same reasoning |
-| Unique violation on an idempotency key | No | Means the work is already done. Return the stored response |
-| Anything after `COMMIT` succeeded | No | It happened. Retrying would duplicate it |
+| Situation                                                  | Retry?                         | Why                                                                                                           |
+| ---------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Timeout creating a payment intent, idempotency key present | Yes                            | Outcome unknown, retry provably cannot double-charge                                                          |
+| Timeout creating a payment intent, no idempotency key      | **No**                         | Outcome unknown and a retry may double-charge. Fail, reconcile later                                          |
+| HTTP 500 from provider                                     | Yes, with backoff              | Transient, unknown outcome                                                                                    |
+| HTTP 402 card declined                                     | No                             | Definitive answer. Retrying an identical request gets an identical decline and looks like fraud to the issuer |
+| HTTP 400 invalid request                                   | No                             | Our bug. Retrying is just load                                                                                |
+| Deadlock (`40P01`) in a hold transaction                   | Yes, up to 3 times with jitter | Transactional, rolled back cleanly, likely to succeed                                                         |
+| Serialization failure (`40001`)                            | Yes                            | Same reasoning                                                                                                |
+| Unique violation on an idempotency key                     | No                             | Means the work is already done. Return the stored response                                                    |
+| Anything after `COMMIT` succeeded                          | No                             | It happened. Retrying would duplicate it                                                                      |
 
 ---
 
@@ -992,30 +1008,30 @@ The rule is not "retry idempotent operations." It is **"retry when the operation
 
 ### 11.1 The three storage tiers
 
-| | In-process memory | Redis | PostgreSQL |
-|---|---|---|---|
-| Latency | ~50 ns | ~0.5 ms (LAN round trip) | 1–20 ms |
-| Shared across instances | No | Yes | Yes |
-| Survives restart | No | Configurably | Yes |
-| Durability guarantee | None | Weak (async persistence, replica lag) | Strong |
-| Capacity | Heap-bound | RAM-bound | Disk-bound |
-| Blast radius if lost | Nothing | Nothing, by design | Business over |
-| Right for | Hot config, tiny values, 1s TTL shields | Cache, counters, locks, ephemeral coordination | Anything that must be true |
+|                         | In-process memory                       | Redis                                          | PostgreSQL                 |
+| ----------------------- | --------------------------------------- | ---------------------------------------------- | -------------------------- |
+| Latency                 | ~50 ns                                  | ~0.5 ms (LAN round trip)                       | 1–20 ms                    |
+| Shared across instances | No                                      | Yes                                            | Yes                        |
+| Survives restart        | No                                      | Configurably                                   | Yes                        |
+| Durability guarantee    | None                                    | Weak (async persistence, replica lag)          | Strong                     |
+| Capacity                | Heap-bound                              | RAM-bound                                      | Disk-bound                 |
+| Blast radius if lost    | Nothing                                 | Nothing, by design                             | Business over              |
+| Right for               | Hot config, tiny values, 1s TTL shields | Cache, counters, locks, ephemeral coordination | Anything that must be true |
 
 Reading down the "durability guarantee" column tells you the whole rule: **nothing whose loss would be a business problem may live only in Redis.** Redis can lose the last second of writes on failover, and its default persistence is not a durability guarantee. So inventory, orders, and money live in PostgreSQL. Full stop.
 
 ### 11.2 What we cache
 
-| Data | Store | TTL | Invalidation |
-|---|---|---|---|
-| Event list / search page | Redis | 60 s | TTL only; staleness is acceptable and documented |
-| Event detail | Redis | 60 s | Explicit delete on publish/update/cancel |
-| Venue layout geometry (immutable) | Redis + in-process LRU | 24 h | Never; key includes layout version |
-| Per-ticket-type availability summary | Redis | 5 s | TTL only |
-| Seat map statuses | **Not cached as truth** | — | Served from PG; optional 1–2 s Redis shield on hot events |
-| Session liveness (`sid` set) | Redis | session TTL | Deleted on logout/revoke; PG is the fallback source |
-| Rate limit counters | Redis | window | Expiry |
-| JWKS / public keys | In-process | 1 h | On rotation |
+| Data                                 | Store                   | TTL         | Invalidation                                              |
+| ------------------------------------ | ----------------------- | ----------- | --------------------------------------------------------- |
+| Event list / search page             | Redis                   | 60 s        | TTL only; staleness is acceptable and documented          |
+| Event detail                         | Redis                   | 60 s        | Explicit delete on publish/update/cancel                  |
+| Venue layout geometry (immutable)    | Redis + in-process LRU  | 24 h        | Never; key includes layout version                        |
+| Per-ticket-type availability summary | Redis                   | 5 s         | TTL only                                                  |
+| Seat map statuses                    | **Not cached as truth** | —           | Served from PG; optional 1–2 s Redis shield on hot events |
+| Session liveness (`sid` set)         | Redis                   | session TTL | Deleted on logout/revoke; PG is the fallback source       |
+| Rate limit counters                  | Redis                   | window      | Expiry                                                    |
+| JWKS / public keys                   | In-process              | 1 h         | On rotation                                               |
 
 The seat map row is the important one. We show the customer a snapshot that may be a second or two old, because the alternative (a perfectly live seat map) costs a database read per seat per viewer and buys nothing: with 3,000 people looking at 4,000 seats, the map is wrong the instant it renders no matter what we do. So we design the UI around it. The hold attempt is authoritative, a failed hold is a normal outcome rather than an error, and the frontend re-fetches and highlights what changed. Trying to make the map authoritative is the single most common way people accidentally build a system that cannot scale.
 
@@ -1039,15 +1055,15 @@ Algorithm choice: **sliding window log for auth endpoints** (precise, low volume
 
 Initial limits:
 
-| Endpoint | Limit |
-|---|---|
-| `POST /auth/login` | 5 / 15 min per email **and** 20 / 15 min per IP |
-| `POST /auth/register` | 3 / hour per IP |
-| `POST /auth/password-reset` | 3 / hour per email, 10 / hour per IP |
-| `POST /holds` | 10 / min per user, 30 / min per IP |
-| Authenticated reads | 300 / min per user |
-| Anonymous reads | 60 / min per IP |
-| `POST /webhooks/*` | Not limited by IP; protected by signature verification |
+| Endpoint                    | Limit                                                  |
+| --------------------------- | ------------------------------------------------------ |
+| `POST /auth/login`          | 5 / 15 min per email **and** 20 / 15 min per IP        |
+| `POST /auth/register`       | 3 / hour per IP                                        |
+| `POST /auth/password-reset` | 3 / hour per email, 10 / hour per IP                   |
+| `POST /holds`               | 10 / min per user, 30 / min per IP                     |
+| Authenticated reads         | 300 / min per user                                     |
+| Anonymous reads             | 60 / min per IP                                        |
+| `POST /webhooks/*`          | Not limited by IP; protected by signature verification |
 
 The per-email limit on login alongside the per-IP limit is deliberate: per-IP alone does nothing against a distributed credential-stuffing botnet hitting one account, and per-email alone lets one IP spray thousands of accounts. You need both dimensions.
 
@@ -1069,26 +1085,28 @@ We already run Redis, so this adds no new operational surface. BullMQ gives dela
 
 Queues:
 
-| Queue | Trigger | Notes |
-|---|---|---|
-| `outbox-relay` | Polling (200ms) + notify | Reads unpublished outbox rows, publishes, marks published |
-| `reservation-expiry` | Delayed job at `expires_at` | Best-effort cleanup; correctness does not depend on it |
-| `expiry-sweeper` | Cron, every 30 s | Backstop for lost delayed jobs. Single-runner via Redis lock |
-| `webhook-processing` | Enqueued by the webhook endpoint | Confirms orders |
-| `ticket-issuance` | `OrderPaid` event | Generates codes, renders passes |
-| `email` | Various events | Retries up to 5× over ~1h |
-| `reconciliation` | Cron, nightly | Diffs against the provider |
-| `analytics` | Fire-and-forget | Lowest priority, droppable |
+| Queue                | Trigger                          | Notes                                                        |
+| -------------------- | -------------------------------- | ------------------------------------------------------------ |
+| `outbox-relay`       | Polling (200ms) + notify         | Reads unpublished outbox rows, publishes, marks published    |
+| `reservation-expiry` | Delayed job at `expires_at`      | Best-effort cleanup; correctness does not depend on it       |
+| `expiry-sweeper`     | Cron, every 30 s                 | Backstop for lost delayed jobs. Single-runner via Redis lock |
+| `webhook-processing` | Enqueued by the webhook endpoint | Confirms orders                                              |
+| `ticket-issuance`    | `OrderPaid` event                | Generates codes, renders passes                              |
+| `email`              | Various events                   | Retries up to 5× over ~1h                                    |
+| `reconciliation`     | Cron, nightly                    | Diffs against the provider                                   |
+| `analytics`          | Fire-and-forget                  | Lowest priority, droppable                                   |
 
-Two mechanisms for hold expiry (a delayed job *and* a cron sweeper) is not redundancy for its own sake: delayed jobs live in Redis, Redis can lose them, and neither mechanism affects correctness because of the `WHERE` clause in §8.2. The sweeper's job is to bound how long a freed seat stays invisible.
+Two mechanisms for hold expiry (a delayed job _and_ a cron sweeper) is not redundancy for its own sake: delayed jobs live in Redis, Redis can lose them, and neither mechanism affects correctness because of the `WHERE` clause in §8.2. The sweeper's job is to bound how long a freed seat stays invisible.
 
 ### 12.3 The transactional outbox, and the dual-write problem it solves
 
 The broken version:
 
 ```ts
-await db.transaction(async (tx) => { /* claim seats, insert reservation */ });
-await queue.add('ReservationCreated', payload);   // ← may never run
+await db.transaction(async (tx) => {
+  /* claim seats, insert reservation */
+});
+await queue.add("ReservationCreated", payload); // ← may never run
 ```
 
 If the process dies between those lines, the reservation exists and the event does not. No email, no analytics, no downstream reaction, and no record that anything is missing. Swapping the order is worse: now you can publish an event for a reservation that was rolled back. There is no ordering of two independent systems that makes two writes atomic. The problem is not the ordering; it is the assumption.
@@ -1099,17 +1117,17 @@ The fix is to make the event part of the same transaction:
 await db.transaction(async (tx) => {
   /* claim seats, insert reservation */
   await tx.insert(outbox).values({
-    aggregateType: 'reservation',
+    aggregateType: "reservation",
     aggregateId: reservationId,
-    type: 'ReservationCreated',
+    type: "ReservationCreated",
     payload,
-    traceContext: currentTraceContext(),   // so the worker's span joins this trace
+    traceContext: currentTraceContext(), // so the worker's span joins this trace
   });
 });
 // A separate relay publishes it. At-least-once, guaranteed eventually.
 ```
 
-Now the state change and the intent to publish commit or roll back together. The relay may publish a message twice (it can crash after publishing, before marking `published_at`), which is why every consumer must be idempotent. At-least-once plus idempotent consumers is the standard, achievable guarantee. "Exactly-once delivery" does not exist over an unreliable network; what exists is at-least-once delivery with exactly-once *effects*, achieved consumer-side:
+Now the state change and the intent to publish commit or roll back together. The relay may publish a message twice (it can crash after publishing, before marking `published_at`), which is why every consumer must be idempotent. At-least-once plus idempotent consumers is the standard, achievable guarantee. "Exactly-once delivery" does not exist over an unreliable network; what exists is at-least-once delivery with exactly-once _effects_, achieved consumer-side:
 
 ```sql
 INSERT INTO processed_messages (consumer, message_id)
@@ -1217,11 +1235,11 @@ Grafana dashboards: booking funnel (views → holds → orders → paid), API go
 
 Alerts, with severity attached because a system that pages for everything trains you to ignore pages:
 
-| Severity | Condition |
-|---|---|
-| **Page** | `inventory_oversell_total > 0`; database unreachable; payment success rate < 80% over 10 min; reconciliation mismatch class "paid locally, absent at provider" |
-| **Ticket** | DLQ non-empty; webhook lag p95 > 60 s; sweeper lag > 5 min; error rate > 1% for 15 min; pool waiting > 0 sustained |
-| **Dashboard** | Cache hit rate drop; conversion rate anomaly; latency drift within SLO |
+| Severity      | Condition                                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Page**      | `inventory_oversell_total > 0`; database unreachable; payment success rate < 80% over 10 min; reconciliation mismatch class "paid locally, absent at provider" |
+| **Ticket**    | DLQ non-empty; webhook lag p95 > 60 s; sweeper lag > 5 min; error rate > 1% for 15 min; pool waiting > 0 sustained                                             |
+| **Dashboard** | Cache hit rate drop; conversion rate anomaly; latency drift within SLO                                                                                         |
 
 ---
 
@@ -1229,34 +1247,34 @@ Alerts, with severity attached because a system that pages for everything trains
 
 ### 14.1 Assets and adversaries
 
-| Asset | Adversary | Consequence if lost |
-|---|---|---|
-| Password hashes | Credential stuffer, DB thief | Account takeover across sites |
-| Session/refresh tokens | XSS, malicious extension, network attacker | Account takeover, fraudulent purchases |
-| Money movement | Fraudster, insider | Direct financial loss, chargebacks |
-| Ticket inventory | Scalper bot, competitor | Denial of inventory, revenue loss, reputational damage |
-| Ticket codes | Forger, sharer | People at the door with fake tickets |
-| Customer PII | DB thief, curious insider | Regulatory exposure, harm to users |
-| Tenant isolation | Malicious organizer | One organizer reads or edits another's sales |
+| Asset                  | Adversary                                  | Consequence if lost                                    |
+| ---------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Password hashes        | Credential stuffer, DB thief               | Account takeover across sites                          |
+| Session/refresh tokens | XSS, malicious extension, network attacker | Account takeover, fraudulent purchases                 |
+| Money movement         | Fraudster, insider                         | Direct financial loss, chargebacks                     |
+| Ticket inventory       | Scalper bot, competitor                    | Denial of inventory, revenue loss, reputational damage |
+| Ticket codes           | Forger, sharer                             | People at the door with fake tickets                   |
+| Customer PII           | DB thief, curious insider                  | Regulatory exposure, harm to users                     |
+| Tenant isolation       | Malicious organizer                        | One organizer reads or edits another's sales           |
 
 ### 14.2 Controls mapped to OWASP Top 10
 
-| Risk | Controls |
-|---|---|
-| **A01 Broken access control** | Permission checks at route level; tenant scoping enforced in the repository layer, not per query; unguessable UUIDv7 IDs (defense in depth, never the control); an integration test per endpoint asserting cross-tenant access returns 404 |
-| **A02 Cryptographic failures** | TLS everywhere; Argon2id passwords; SHA-256-hashed tokens at rest; secrets from a secret manager; no card data in scope at all |
-| **A03 Injection** | Parameterized queries only, enforced by an ESLint rule banning string interpolation into `sql\`\``; Zod validation at every boundary; output encoded by React |
-| **A04 Insecure design** | Explicit state machines; DB constraints as invariants; threat model per feature; ADRs recording rejected alternatives |
-| **A05 Misconfiguration** | Zod-validated environment that refuses to boot on a missing or malformed secret; security headers via `@fastify/helmet`; CORS allowlist, never `*` with credentials; body size limits; stack traces never returned to clients |
-| **A06 Vulnerable components** | Dependabot; `pnpm audit` in CI; Trivy image scan blocking on high severity |
-| **A07 Auth failures** | Rate limits on both email and IP dimensions; account lockout with backoff; refresh rotation with reuse detection; no account-existence leakage; constant-time comparisons |
-| **A08 Data integrity failures** | Webhook signature verification over the raw body; timestamp tolerance for replay; signed ticket codes; lockfile committed and CI installs frozen |
-| **A09 Logging failures** | Structured logs with correlation IDs; audit log for privileged actions; alerts that page; redaction tested |
-| **A10 SSRF** | The only user-supplied URL is the organizer webhook, if we ever build it. Allowlist scheme and port, block RFC1918 and link-local ranges, resolve DNS then validate the resolved IP, no redirect following |
+| Risk                            | Controls                                                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **A01 Broken access control**   | Permission checks at route level; tenant scoping enforced in the repository layer, not per query; unguessable UUIDv7 IDs (defense in depth, never the control); an integration test per endpoint asserting cross-tenant access returns 404 |
+| **A02 Cryptographic failures**  | TLS everywhere; Argon2id passwords; SHA-256-hashed tokens at rest; secrets from a secret manager; no card data in scope at all                                                                                                             |
+| **A03 Injection**               | Parameterized queries only, enforced by an ESLint rule banning string interpolation into `sql\`\``; Zod validation at every boundary; output encoded by React                                                                              |
+| **A04 Insecure design**         | Explicit state machines; DB constraints as invariants; threat model per feature; ADRs recording rejected alternatives                                                                                                                      |
+| **A05 Misconfiguration**        | Zod-validated environment that refuses to boot on a missing or malformed secret; security headers via `@fastify/helmet`; CORS allowlist, never `*` with credentials; body size limits; stack traces never returned to clients              |
+| **A06 Vulnerable components**   | Dependabot; `pnpm audit` in CI; Trivy image scan blocking on high severity                                                                                                                                                                 |
+| **A07 Auth failures**           | Rate limits on both email and IP dimensions; account lockout with backoff; refresh rotation with reuse detection; no account-existence leakage; constant-time comparisons                                                                  |
+| **A08 Data integrity failures** | Webhook signature verification over the raw body; timestamp tolerance for replay; signed ticket codes; lockfile committed and CI installs frozen                                                                                           |
+| **A09 Logging failures**        | Structured logs with correlation IDs; audit log for privileged actions; alerts that page; redaction tested                                                                                                                                 |
+| **A10 SSRF**                    | The only user-supplied URL is the organizer webhook, if we ever build it. Allowlist scheme and port, block RFC1918 and link-local ranges, resolve DNS then validate the resolved IP, no redirect following                                 |
 
 ### 14.3 Ticketing-specific threats
 
-**Denial of inventory.** This is the attack most people miss because it is not in any generic checklist. A bot does not need to buy tickets to ruin an onsale; it only needs to *hold* them and let them expire, repeatedly, so no real customer can ever get one. Standard rate limiting does not stop it because each request looks legitimate. Layered defenses: a cap on concurrent holds per user per event, hold quantity limits, email verification required before holding, account-age or payment-history heuristics for high-demand events, CAPTCHA at onsale, and a waiting-room queue (deliberately deferred, see §17). This is a good example of a threat that only exists because of the domain, which is why threat modeling per feature beats running down a generic list.
+**Denial of inventory.** This is the attack most people miss because it is not in any generic checklist. A bot does not need to buy tickets to ruin an onsale; it only needs to _hold_ them and let them expire, repeatedly, so no real customer can ever get one. Standard rate limiting does not stop it because each request looks legitimate. Layered defenses: a cap on concurrent holds per user per event, hold quantity limits, email verification required before holding, account-age or payment-history heuristics for high-demand events, CAPTCHA at onsale, and a waiting-room queue (deliberately deferred, see §17). This is a good example of a threat that only exists because of the domain, which is why threat modeling per feature beats running down a generic list.
 
 **Ticket forgery and sharing.** A ticket code must be unguessable (32 random bytes) and verifiable offline at the door. We store only the hash. For higher-value events, rotating time-based codes in an app beat static QR codes, since a static code can be screenshotted and sold to five people. Check-in marks the ticket used in a single atomic conditional update, so two scanners racing at two doors cannot both admit.
 
@@ -1275,7 +1293,6 @@ Local development uses `.env` (gitignored, with a committed `.env.example` conta
 Phase 12 is an actual security review, not a checklist read-through. For each of the top risks we write an exploit against our own local instance, watch it work, fix it, and keep the exploit as a regression test. Working through "here is the request that steals another organizer's revenue report, and here is the one-line repository change that stops it" teaches broken access control in a way no amount of reading does. All of it stays local, against our own system.
 
 ---
-
 
 ## 15. Testing strategy
 
@@ -1306,7 +1323,7 @@ The deviation from orthodoxy: **integration tests run against real PostgreSQL, a
 This is the test that justifies the project, so it gets designed up front:
 
 ```ts
-it('sells a seat to exactly one of 100 simultaneous buyers', async () => {
+it("sells a seat to exactly one of 100 simultaneous buyers", async () => {
   const { eventId, seatId } = await seedEventWithSeats({ seats: 1 });
 
   // A barrier so all 100 requests are genuinely in flight together.
@@ -1317,7 +1334,8 @@ it('sells a seat to exactly one of 100 simultaneous buyers', async () => {
       const token = await tokenForUser(users[i]);
       await gate.wait();
       return app.inject({
-        method: 'POST', url: '/api/v1/holds',
+        method: "POST",
+        url: "/api/v1/holds",
         headers: { authorization: `Bearer ${token}` },
         payload: { eventId, seatIds: [seatId] },
       });
@@ -1330,19 +1348,20 @@ it('sells a seat to exactly one of 100 simultaneous buyers', async () => {
 
   // Never trust the API's own report. Assert the database directly.
   const rows = await db.select().from(eventSeats).where(eq(eventSeats.eventId, eventId));
-  expect(rows.filter((s) => s.status === 'held')).toHaveLength(1);
+  expect(rows.filter((s) => s.status === "held")).toHaveLength(1);
 });
 ```
 
 The last assertion is the point. A test that only checks response codes would pass against an implementation that returns 201 once and corrupts the database anyway. Test the invariant, not the story the code tells about itself.
 
 Companion tests:
+
 - 500 concurrent buyers, 100 GA tickets → exactly 100 succeed, `held + sold == 100`, zero constraint violations.
 - Two overlapping multi-seat requests in opposite orders → assert deadlocks occur, then apply ordered locking and assert they stop. Both assertions are kept, because the "before" test documents why the `ORDER BY` exists.
 - Hold expiry racing a payment webhook → assert the money-safe outcome, whichever side wins.
 - Same idempotency key sent 50 times concurrently → exactly one hold created.
 
-**Test isolation for concurrency tests.** The usual trick of wrapping each test in a transaction and rolling back does not work here, because concurrency tests need genuinely concurrent *committed* transactions. So: a PostgreSQL template database created once with the schema, cloned per test file (`CREATE DATABASE x TEMPLATE y` is fast), and truncation between tests within a file. Slower than transaction rollback, and unavoidable.
+**Test isolation for concurrency tests.** The usual trick of wrapping each test in a transaction and rolling back does not work here, because concurrency tests need genuinely concurrent _committed_ transactions. So: a PostgreSQL template database created once with the schema, cloned per test file (`CREATE DATABASE x TEMPLATE y` is fast), and truncation between tests within a file. Slower than transaction rollback, and unavoidable.
 
 **An invariant check after every integration suite.** A single query asserting global sanity: no seat sold twice, no `held + sold > capacity`, no paid order without tickets, no ticket without a paid order. It runs at the end of every integration run, so any test that corrupts state anywhere gets caught even if no test asserted it directly.
 
@@ -1353,6 +1372,7 @@ Coverage is measured but not worshipped. Targets: ≥ 90% on domain and service 
 ### 15.4 Load testing (Phase 11+)
 
 k6 scenarios, each with a hypothesis to confirm or refute:
+
 1. Browse-heavy steady state → 500 rps, hypothesis: cache absorbs it, PG stays under 20% CPU.
 2. Onsale spike → 0 to 2,000 VUs in 10 s on one event, hypothesis: p99 hold latency stays under 2 s and no 500s.
 3. Redis killed mid-test → hypothesis: correctness holds, latency rises, nothing 500s.
@@ -1366,26 +1386,26 @@ For each we record rps, p50/p95/p99, error rate, CPU, memory, PG connections and
 
 Estimates assume 8–12 focused hours per week. Total: roughly 8 months. The point is depth, so the estimates are deliberately unhurried, and phase boundaries are where we stop and review rather than deadlines.
 
-| M | Phase | Weeks | Definition of done |
-|---|---|---|---|
-| **M0** | Engineering setup | 1 | Monorepo, strict TS, Fastify boots, lint/format/typecheck in CI, Compose with PG, first migration applied, `/health` and `/ready` distinguish correctly, one integration test green, ADRs 0001–0004 written, initial commit |
-| **M1** | Domain modeling | 1 | Entities, relationships, state machines, and invariants written in `DATABASE.md`; transition matrix unit-tested with no implementation behind it yet |
-| **M2** | PostgreSQL schema | 2–3 | Full schema migrated; every invariant expressed as a constraint; seed script produces a realistic venue and event; repository layer with real-PG integration tests; first `EXPLAIN ANALYZE` session on browse queries; keyset pagination implemented and compared against `OFFSET` |
-| **M3** | Authentication | 3 | Register, verify, login, refresh with rotation and reuse detection, logout one/all, session list, password reset; RBAC permissions; the full auth test suite including a scripted token-theft scenario |
-| **M4** | Events and venues | 3 | Organizer CRUD, layout versioning, event publish materializing inventory, browse/search with PG full-text, seat map endpoint, tenant isolation tests |
-| **M5** | **Booking engine** | 4–5 | Holds (specific + best-available + GA), expiry, idempotency keys, release, the whole concurrency suite green, deadlock demonstrated then fixed, load-tested onsale spike. **The centrepiece phase** |
-| **M6** | Redis | 2 | Cache-aside with single-flight and stale-while-revalidate, distributed rate limiting in Lua, distributed lock for the sweeper, degradation tests with Redis killed |
-| **M7** | Messaging | 3 | BullMQ, worker entrypoint, outbox + relay, idempotent consumers, retries with jitter, DLQ with a runbook, dual-write failure demonstrated before the outbox exists |
-| **M8** | Payments | 4 | Stripe behind a provider port, intents with idempotency keys, webhook verify/persist/ack/process, order confirmation, ticket issuance, refunds, reconciliation job, every failure scenario in §10.3 tested |
-| **M9** | Notifications | 1–2 | Templated transactional email, async and retried, provider-outage test |
-| **M10** | Observability | 2–3 | pino with correlation IDs and tested redaction, OTel traces spanning HTTP→PG→queue→worker, Prometheus metrics, Grafana dashboards, alert rules, a full Compose observability stack |
-| **M11** | Testing and load | 2–3 | Playwright E2E, k6 scenarios, documented bottleneck hunt with before/after numbers |
-| **M12** | Security review | 2 | Threat model per module, self-exploitation of the top risks kept as regression tests, dependency and image scanning, `SECURITY.md` |
-| **M13** | Production infra | 3–4 | Multi-stage non-root images, Caddy in front, GCP: VPC, firewall, IAM, Cloud SQL, Memorystore, Secret Manager, Artifact Registry, Cloud Run or a VM MIG, backups plus a **rehearsed restore** |
-| **M14** | CI/CD | 2 | Full pipeline through image scan and deploy, migration strategy for zero-downtime, rollback rehearsed |
-| **M15** | Scaling | 3 | Multiple instances behind a load balancer, PgBouncer, read replica for analytics, index and query tuning with measurements, cache and queue scaling |
-| **M16** | Distributed systems | 3 | Extract one service (notifications is the honest candidate) to feel the cost first-hand; saga for a multi-step flow; CAP and consistency models mapped to what we built |
-| **M17** | Production simulation | ongoing | Game days: break something without warning, detect it from dashboards alone, write a blameless postmortem |
+| M       | Phase                 | Weeks   | Definition of done                                                                                                                                                                                                                                                                 |
+| ------- | --------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M0**  | Engineering setup     | 1       | Monorepo, strict TS, Fastify boots, lint/format/typecheck in CI, Compose with PG, first migration applied, `/health` and `/ready` distinguish correctly, one integration test green, ADRs 0001–0004 written, initial commit                                                        |
+| **M1**  | Domain modeling       | 1       | Entities, relationships, state machines, and invariants written in `DATABASE.md`; transition matrix unit-tested with no implementation behind it yet                                                                                                                               |
+| **M2**  | PostgreSQL schema     | 2–3     | Full schema migrated; every invariant expressed as a constraint; seed script produces a realistic venue and event; repository layer with real-PG integration tests; first `EXPLAIN ANALYZE` session on browse queries; keyset pagination implemented and compared against `OFFSET` |
+| **M3**  | Authentication        | 3       | Register, verify, login, refresh with rotation and reuse detection, logout one/all, session list, password reset; RBAC permissions; the full auth test suite including a scripted token-theft scenario                                                                             |
+| **M4**  | Events and venues     | 3       | Organizer CRUD, layout versioning, event publish materializing inventory, browse/search with PG full-text, seat map endpoint, tenant isolation tests                                                                                                                               |
+| **M5**  | **Booking engine**    | 4–5     | Holds (specific + best-available + GA), expiry, idempotency keys, release, the whole concurrency suite green, deadlock demonstrated then fixed, load-tested onsale spike. **The centrepiece phase**                                                                                |
+| **M6**  | Redis                 | 2       | Cache-aside with single-flight and stale-while-revalidate, distributed rate limiting in Lua, distributed lock for the sweeper, degradation tests with Redis killed                                                                                                                 |
+| **M7**  | Messaging             | 3       | BullMQ, worker entrypoint, outbox + relay, idempotent consumers, retries with jitter, DLQ with a runbook, dual-write failure demonstrated before the outbox exists                                                                                                                 |
+| **M8**  | Payments              | 4       | Stripe behind a provider port, intents with idempotency keys, webhook verify/persist/ack/process, order confirmation, ticket issuance, refunds, reconciliation job, every failure scenario in §10.3 tested                                                                         |
+| **M9**  | Notifications         | 1–2     | Templated transactional email, async and retried, provider-outage test                                                                                                                                                                                                             |
+| **M10** | Observability         | 2–3     | pino with correlation IDs and tested redaction, OTel traces spanning HTTP→PG→queue→worker, Prometheus metrics, Grafana dashboards, alert rules, a full Compose observability stack                                                                                                 |
+| **M11** | Testing and load      | 2–3     | Playwright E2E, k6 scenarios, documented bottleneck hunt with before/after numbers                                                                                                                                                                                                 |
+| **M12** | Security review       | 2       | Threat model per module, self-exploitation of the top risks kept as regression tests, dependency and image scanning, `SECURITY.md`                                                                                                                                                 |
+| **M13** | Production infra      | 3–4     | Multi-stage non-root images, Caddy in front, GCP: VPC, firewall, IAM, Cloud SQL, Memorystore, Secret Manager, Artifact Registry, Cloud Run or a VM MIG, backups plus a **rehearsed restore**                                                                                       |
+| **M14** | CI/CD                 | 2       | Full pipeline through image scan and deploy, migration strategy for zero-downtime, rollback rehearsed                                                                                                                                                                              |
+| **M15** | Scaling               | 3       | Multiple instances behind a load balancer, PgBouncer, read replica for analytics, index and query tuning with measurements, cache and queue scaling                                                                                                                                |
+| **M16** | Distributed systems   | 3       | Extract one service (notifications is the honest candidate) to feel the cost first-hand; saga for a multi-step flow; CAP and consistency models mapped to what we built                                                                                                            |
+| **M17** | Production simulation | ongoing | Game days: break something without warning, detect it from dashboards alone, write a blameless postmortem                                                                                                                                                                          |
 
 At the end of each milestone you get the review block you asked for in §43: what you learned, what we built, why, which production problems it solves, remaining weaknesses, exercises, and what comes next.
 
@@ -1395,28 +1415,28 @@ At the end of each milestone you get the review block you asked for in §43: wha
 
 This list exists so that "we should add X" has a documented answer, and so that adding X later is a decision rather than a drift. Each item has the trigger that would change my mind.
 
-| Not building | Why not | Build it when |
-|---|---|---|
-| **Microservices** | Our modules have no independent scaling need; a network boundary turns compile errors into pager duty; one engineer cannot operate eight services | A module has a genuinely different scaling profile or needs an independent release cadence, and the monolith's boundaries are already clean enough that extraction is mechanical |
-| **Kubernetes** | It solves multi-service orchestration, bin-packing, and self-healing at a scale we do not have. Cloud Run or a managed instance group covers us for a long time | We run more than ~5 services, need sophisticated rollout control, or have a team to operate a cluster |
-| **Kafka** | Wrong tool for job queues; enormous operational surface | One of the four triggers in §12.5 |
-| **Read replicas** | Adds replication lag as a correctness hazard for read-your-writes | Read load actually saturates the primary. First fix indexes and caching, in that order |
-| **Sharding / partitioning** | Massive complexity for a dataset that will fit in RAM for years | `event_seats` grows past ~100M rows. Then partition by event, not before |
-| **Elasticsearch** | PG full-text search with a GIN index handles our corpus fine | We need fuzzy matching, faceting, and relevance tuning that PG cannot express, with measured proof |
-| **CQRS / event sourcing** | Doubles the model count and makes every simple query a projection | A read model's shape diverges so badly from the write model that queries become unmaintainable |
-| **Waiting room / virtual queue** | Correct answer to onsale spikes; significant infrastructure | We prove with load tests that hold-endpoint contention cannot be solved with locking and rate limits alone |
-| **Seat map visual editor** | Weeks of frontend work, zero backend learning | Never in this project. JSON layout import is enough |
-| **Ticket resale marketplace** | Changes the domain model fundamentally (ownership transfer, escrow, price caps) | A separate project |
-| **Dynamic pricing** | Needs a pricing engine, price history, and audit; distracts from concurrency | Not in scope |
-| **Multi-currency / i18n** | Currency is in the schema so we are not painted into a corner, but FX, rounding, and settlement are a large domain | Not in scope |
-| **Terraform / IaC** | Learning GCP by clicking first makes the IaC meaningful rather than magical | M13, after the console version works and we understand what we are declaring |
-| **Feature flags** | One deploy target, one engineer | Multiple environments and a need for trunk-based dark launches |
-| **Mobile app** | No backend learning | Never in this project. The API stays mobile-ready |
-| **Admin UI** | Backend admin endpoints plus psql are enough at first | M12+, and only the screens we have actually needed twice |
-| **GraphQL** | REST plus generated OpenAPI types serves one known client well; GraphQL's N+1 and complexity-limiting problems are a project of their own | Multiple clients with genuinely divergent data needs |
-| **Multi-region** | Cross-region consistency for inventory is a research problem | Not in scope |
+| Not building                     | Why not                                                                                                                                                         | Build it when                                                                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Microservices**                | Our modules have no independent scaling need; a network boundary turns compile errors into pager duty; one engineer cannot operate eight services               | A module has a genuinely different scaling profile or needs an independent release cadence, and the monolith's boundaries are already clean enough that extraction is mechanical |
+| **Kubernetes**                   | It solves multi-service orchestration, bin-packing, and self-healing at a scale we do not have. Cloud Run or a managed instance group covers us for a long time | We run more than ~5 services, need sophisticated rollout control, or have a team to operate a cluster                                                                            |
+| **Kafka**                        | Wrong tool for job queues; enormous operational surface                                                                                                         | One of the four triggers in §12.5                                                                                                                                                |
+| **Read replicas**                | Adds replication lag as a correctness hazard for read-your-writes                                                                                               | Read load actually saturates the primary. First fix indexes and caching, in that order                                                                                           |
+| **Sharding / partitioning**      | Massive complexity for a dataset that will fit in RAM for years                                                                                                 | `event_seats` grows past ~100M rows. Then partition by event, not before                                                                                                         |
+| **Elasticsearch**                | PG full-text search with a GIN index handles our corpus fine                                                                                                    | We need fuzzy matching, faceting, and relevance tuning that PG cannot express, with measured proof                                                                               |
+| **CQRS / event sourcing**        | Doubles the model count and makes every simple query a projection                                                                                               | A read model's shape diverges so badly from the write model that queries become unmaintainable                                                                                   |
+| **Waiting room / virtual queue** | Correct answer to onsale spikes; significant infrastructure                                                                                                     | We prove with load tests that hold-endpoint contention cannot be solved with locking and rate limits alone                                                                       |
+| **Seat map visual editor**       | Weeks of frontend work, zero backend learning                                                                                                                   | Never in this project. JSON layout import is enough                                                                                                                              |
+| **Ticket resale marketplace**    | Changes the domain model fundamentally (ownership transfer, escrow, price caps)                                                                                 | A separate project                                                                                                                                                               |
+| **Dynamic pricing**              | Needs a pricing engine, price history, and audit; distracts from concurrency                                                                                    | Not in scope                                                                                                                                                                     |
+| **Multi-currency / i18n**        | Currency is in the schema so we are not painted into a corner, but FX, rounding, and settlement are a large domain                                              | Not in scope                                                                                                                                                                     |
+| **Terraform / IaC**              | Learning GCP by clicking first makes the IaC meaningful rather than magical                                                                                     | M13, after the console version works and we understand what we are declaring                                                                                                     |
+| **Feature flags**                | One deploy target, one engineer                                                                                                                                 | Multiple environments and a need for trunk-based dark launches                                                                                                                   |
+| **Mobile app**                   | No backend learning                                                                                                                                             | Never in this project. The API stays mobile-ready                                                                                                                                |
+| **Admin UI**                     | Backend admin endpoints plus psql are enough at first                                                                                                           | M12+, and only the screens we have actually needed twice                                                                                                                         |
+| **GraphQL**                      | REST plus generated OpenAPI types serves one known client well; GraphQL's N+1 and complexity-limiting problems are a project of their own                       | Multiple clients with genuinely divergent data needs                                                                                                                             |
+| **Multi-region**                 | Cross-region consistency for inventory is a research problem                                                                                                    | Not in scope                                                                                                                                                                     |
 
-The meta-point: every one of these is a *good* technology that would be *wrong right now*. Engineering maturity is mostly the ability to hold both of those thoughts at once.
+The meta-point: every one of these is a _good_ technology that would be _wrong right now_. Engineering maturity is mostly the ability to hold both of those thoughts at once.
 
 ---
 
@@ -1481,7 +1501,7 @@ No JWT, no bcrypt, no Redis, no queue, no Stripe, no Kubernetes, no OpenTelemetr
 Kept short on purpose; each one is worth reading in full when we reach the relevant phase.
 
 - **PostgreSQL manual, ch. 13 "Concurrency Control."** The primary source on MVCC, isolation levels, and explicit locking. Read before M5. Everything else written about PG isolation is a summary of this.
-- **Kleppmann, *Designing Data-Intensive Applications*, ch. 7 (Transactions) and 9 (Consistency and Consensus).** The best available treatment of why the anomalies in §8.1 exist. Read alongside M5 and M16.
+- **Kleppmann, _Designing Data-Intensive Applications_, ch. 7 (Transactions) and 9 (Consistency and Consensus).** The best available treatment of why the anomalies in §8.1 exist. Read alongside M5 and M16.
 - **Stripe docs: "Idempotent requests" and "Best practices for using webhooks."** Short, specific, and directly applicable in M8.
 - **OWASP Application Security Verification Standard, plus the Password Storage and Session Management cheat sheets.** Our M3 and M12 checklist.
 - **microservices.io: Transactional Outbox, Saga, Database per Service.** Reference patterns for M7 and M16.

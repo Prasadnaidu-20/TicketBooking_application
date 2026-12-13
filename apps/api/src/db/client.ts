@@ -1,6 +1,6 @@
 import { env } from "@ticket-platform/config";
 import { drizzle } from "drizzle-orm/node-postgres";
-import {Pool} from "pg";
+import { Pool } from "pg";
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
@@ -21,4 +21,4 @@ pool.on("error", (error) => {
   console.error("Unexpected error on idle Postgres client", error);
 });
 
-export const db = drizzle(pool); 
+export const db = drizzle(pool);
