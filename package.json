@@ -7,7 +7,12 @@
   },
   "packageManager": "pnpm@10.34.5",
   "scripts": {
+    "build:config": "pnpm --filter @ticket-platform/config build",
+    "dev": "pnpm --filter @ticket-platform/api dev",
+    "dev:web": "pnpm --filter @ticket-platform/web dev",
+    "build:web": "pnpm --filter @ticket-platform/web build",
     "migrate": "pnpm --filter @ticket-platform/api migrate",
+    "test": "pnpm -r test",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

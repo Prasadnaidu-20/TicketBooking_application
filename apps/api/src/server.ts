@@ -1,8 +1,12 @@
 import { buildApp } from "./app.js";
 import { env } from "@ticket-platform/config";
-import { sql } from "drizzle-orm";
+import { createRequire } from "node:module";
 import { db, pool } from "./db/client.js";
+import { createPing } from "./db/ping.js";
 import { createShutdownHandler } from "./shutdown.js";
+
+// package.json sits outside src/ (tsconfig rootDir), so read it at runtime instead of importing it.
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 process.on("uncaughtException", (error) => {
   console.error("Uncaught exception", error);
@@ -16,9 +20,9 @@ process.on("unhandledRejection", (reason) => {
 
 const app = buildApp({
   corsOrigins: env.CORS_ORIGINS,
-  ping: async () => {
-    await db.execute(sql`select 1`);
-  },
+  ping: createPing(db),
+  version,
+  commit: env.GIT_COMMIT,
 });
 
 // onClose hooks run during app.close(), after the HTTP server has drained in-flight requests,

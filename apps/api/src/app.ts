@@ -41,10 +41,15 @@ interface BuildAppOptions {
   corsOrigins?: readonly string[];
   // Injected so the app never imports the DB client directly: tests pass a fake, server.ts passes the real one.
   ping?: () => Promise<void>;
+  // Shown by GET /health. Injected for the same reason as corsOrigins.
+  version?: string;
+  commit?: string;
+  // How long a health check waits for the database before reporting it down (default 1000).
+  healthTimeoutMs?: number;
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
-  const { corsOrigins = [], ping } = options;
+  const { corsOrigins = [], ping, version, commit, healthTimeoutMs } = options;
 
   const app = Fastify({
     logger: true,
@@ -110,7 +115,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // (and adds Vary: Origin). Never use `true` or "*": that lets any site call us from a user's browser.
   app.register(cors, { origin: [...corsOrigins] });
 
-  app.register(healthRoutes, { ping });
+  app.register(healthRoutes, { ping, version, commit, timeoutMs: healthTimeoutMs });
 
   return app;
 }

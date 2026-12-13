@@ -19,6 +19,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    # A real PostgreSQL for the integration tests. The tests create and drop their own throwaway
+    # databases on it, so this one only needs to exist.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
 
@@ -46,8 +64,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Type-checks and bundles the frontend, so a broken import or type error fails here and not in a browser.
+      - name: Build web
+        run: pnpm build:web
+
       - name: Format
         run: pnpm format:check
 
       - name: Test
         run: pnpm -r test
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci

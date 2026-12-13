@@ -7,6 +7,9 @@ const envSchema = z.object({
     .url()
     .refine((url) => url.startsWith("postgresql://"), "must be a PostgreSQL connection string"),
 
+  // Set by the build or deploy pipeline so /health can say which commit is running.
+  GIT_COMMIT: z.string().min(1).default("unknown"),
+
   // Comma-separated frontend origins. Empty by default: with no allowlist, no browser origin
   // is granted cross-origin access.
   CORS_ORIGINS: z
@@ -35,5 +38,6 @@ export const env = envSchema.parse({
   NODE_ENV: process.env.NODE_ENV,
   PORT: process.env.PORT,
   DATABASE_URL: process.env.DATABASE_URL,
+  GIT_COMMIT: process.env.GIT_COMMIT,
   CORS_ORIGINS: process.env.CORS_ORIGINS,
 });
