@@ -1,0 +1,10 @@
+# One line-ending style everywhere, whatever each developer's Git is set to.
+# Without this, core.autocrlf=true on Windows checks files out with CRLF, which Prettier
+# (and CI, which runs on Linux with LF) then reports as formatting errors.
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
