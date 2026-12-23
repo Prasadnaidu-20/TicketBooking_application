@@ -107,6 +107,34 @@ parallel. The role in `DATABASE_URL` must be allowed to `CREATE DATABASE`.
 `pnpm test` loads the repo-root `.env` (see `apps/api/vitest.config.ts`). In CI, the workflow starts a
 PostgreSQL service and sets `DATABASE_URL`.
 
+## Domain model
+
+The rules the booking system must obey, written down before any table or route depends on them
+(milestone M1). The target schema is in [ARCHITECTURE.md §7](ARCHITECTURE.md); this section is the
+behaviour that schema has to support. It grows one machine at a time.
+
+### How state machines work here
+
+A thing that moves through fixed states (a seat, a reservation, an order, a payment) gets a **state
+machine**: a table that says, for each state, which events are allowed and where each one leads.
+Reasoning: [ADR 0006](adr/0006-state-machines-keyed-by-event.md).
+
+- **Keyed by (state, event), not (from, to).** The same change can be legal for one reason and illegal
+  for another: a refund may free a sold seat, an expiring timer may not. Only the event tells them apart.
+- **One module per machine, and only it changes a status.** Code asks `machine.next(state, event)` and
+  gets the new state, or an `IllegalTransitionError` (HTTP 409, code `ILLEGAL_STATE_TRANSITION`).
+- **Every state is declared.** Leaving a state out of the table is a compile error. A state with no
+  events is terminal.
+- **Exhaustively tested.** Each machine's test lists the legal transitions by hand, then checks every
+  state × event pair: legal ones give the expected state, all others throw. The expected table is
+  never read back from the machine.
+- **Legal is not the same as atomic.** The machine decides whether a move is allowed. It cannot stop
+  two requests from making the same move at once. The database write must still be conditional
+  (`UPDATE ... WHERE status = '<expected>'`, or a row lock) so exactly one wins.
+
+The shared primitive is `apps/api/src/shared/state-machine.ts`. Each machine lives in
+`apps/api/src/modules/bookings/` as it is added.
+
 ## Not built yet
 
 - Drizzle table definitions (`src/db/schema/`). The queries that need them come with auth.
